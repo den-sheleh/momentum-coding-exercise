@@ -1,4 +1,6 @@
 class Reader < ApplicationRecord
+  has_many :borrowings
+
   normalizes :email, with: ->(email) { email.strip.downcase }
 
   validates :card_number, presence: true, format: { with: /\A\d{6}\z/ }, uniqueness: true

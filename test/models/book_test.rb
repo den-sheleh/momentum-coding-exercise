@@ -51,3 +51,55 @@ class BookTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::StatementInvalid) { build(serial_number: "12345").save(validate: false) }
   end
 end
+
+class BookBorrowingTest < ActiveSupport::TestCase
+  test "borrow creates a 30-day borrowing" do
+    travel_to Time.utc(2027, 1, 1, 10) do
+      borrowing = books(:dune).borrow!(readers(:ann))
+
+      assert borrowing.persisted?
+      assert_equal readers(:ann), borrowing.reader
+      assert_equal Time.current, borrowing.borrowed_at
+      assert_equal Date.new(2027, 1, 31), borrowing.due_on
+      assert_equal "borrowed", books(:dune).status
+    end
+  end
+
+  test "borrowing a borrowed book is a conflict" do
+    error = assert_raises(ConflictError) { books(:emma).borrow!(readers(:ann)) }
+    assert_equal "Book is already borrowed", error.message
+  end
+
+  test "borrow translates unique violation to conflict" do
+    stale = Book.find(books(:dune).id)
+    assert_nil stale.current_borrowing
+    Borrowing.create!(book: books(:dune), reader: readers(:bob), borrowed_at: Time.current, due_on: Date.current + 30)
+
+    assert_raises(ConflictError) { stale.borrow!(readers(:ann)) }
+  end
+
+  test "return ends the borrowing" do
+    freeze_time do
+      borrowing = books(:emma).return!
+
+      assert_equal Time.current, borrowing.reload.returned_at
+      assert_equal "available", books(:emma).reload.status
+    end
+  end
+
+  test "returning an available book is a conflict" do
+    error = assert_raises(ConflictError) { books(:dune).return! }
+    assert_equal "Book is not borrowed", error.message
+  end
+
+  test "status reflects the current borrowing" do
+    assert_equal "available", books(:dune).status
+    assert_equal "borrowed", books(:emma).status
+  end
+
+  test "soft deleting a borrowed book is a conflict" do
+    error = assert_raises(ConflictError) { books(:emma).soft_delete! }
+    assert_equal "Book is borrowed", error.message
+    assert_nil books(:emma).reload.deleted_at
+  end
+end

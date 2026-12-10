@@ -1,0 +1,12 @@
+emma_by_bob:
+  book: emma
+  reader: bob
+  borrowed_at: <%= 10.days.ago.to_fs(:db) %>
+  due_on: <%= 20.days.from_now.to_date %>
+
+dune_returned:
+  book: dune
+  reader: ann
+  borrowed_at: <%= 60.days.ago.to_fs(:db) %>
+  due_on: <%= 30.days.ago.to_date %>
+  returned_at: <%= 40.days.ago.to_fs(:db) %>
