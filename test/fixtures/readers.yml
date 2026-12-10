@@ -1,0 +1,9 @@
+ann:
+  card_number: "100001"
+  name: Ann Reader
+  email: ann@example.com
+
+bob:
+  card_number: "100002"
+  name: Bob Reader
+  email: bob@example.com
