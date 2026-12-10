@@ -7,6 +7,7 @@ class Borrowing < ApplicationRecord
   validates :borrowed_at, :due_on, presence: true
 
   scope :active, -> { where(returned_at: nil) }
+  scope :overdue, ->(today = Date.current) { active.where(due_on: ...today) }
   scope :due_soon, ->(today) { active.where(due_on: (today + 1)..(today + 3), due_soon_reminder_sent_at: nil) }
   scope :due_today, ->(today) { active.where(due_on: ..today, due_today_reminder_sent_at: nil) }
 

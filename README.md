@@ -33,6 +33,7 @@ Books are addressed by their six-digit serial number, readers by their six-digit
 | `POST /books/:serial_number/borrowing` | Borrow a book for 30 days | 201 |
 | `DELETE /books/:serial_number/borrowing` | Return a book | 200 |
 | `GET /readers` | All readers | 200 |
+| `GET /readers/:card_number` | A reader with the books they hold, soonest due first | 200 |
 | `POST /readers` | Add a reader | 201 |
 
 ```
@@ -41,12 +42,13 @@ curl -X POST localhost:3000/books -H "Content-Type: application/json" -d '{"seri
 curl localhost:3000/books/000007
 curl -X POST localhost:3000/readers -H "Content-Type: application/json" -d '{"card_number":"100004","name":"Dee","email":"dee@example.com"}'
 curl localhost:3000/readers
+curl localhost:3000/readers/100004
 curl -X POST localhost:3000/books/000007/borrowing -H "Content-Type: application/json" -d '{"card_number":"100004"}'
 curl -X DELETE localhost:3000/books/000007/borrowing
 curl -X DELETE localhost:3000/books/000007
 ```
 
-Errors: 404 `{"error": "..."}` for an unknown book or reader; 422 `{"errors": {"field": ["..."]}}` for invalid input; 409 `{"error": "..."}` for borrowing a borrowed book or a sixth book for one reader, returning an available book or deleting a borrowed one; 400 `{"error": "..."}` for a request body without the expected fields.
+Errors: 404 `{"error": "..."}` for an unknown book or reader; 422 `{"errors": {"field": ["..."]}}` for invalid input; 409 `{"error": "..."}` for borrowing a borrowed book, a sixth book for one reader or any book for a reader with an overdue one, returning an available book or deleting a borrowed one; 400 `{"error": "..."}` for a request body without the expected fields.
 
 ## Reminders
 
@@ -79,6 +81,9 @@ The seeds include a borrowing due in 2 days, so the job has something to send.
 - **`overdue` flag** on each borrowing: the first question staff ask about a borrowed book.
 - **Refusing to delete a borrowed book** (409): otherwise a book on loan would vanish from the API while a reader still holds it. Borrowing and deleting lock the book row, so the two cannot race.
 - **At most 5 books per reader** (409 on the sixth).
+- **No new loans while a book is overdue** (409): a library's usual rule, and the step after the reminders.
+- **`GET /readers/:card_number`** with the books the reader holds and which are overdue: the first question at the desk.
+- **Return locks the book row**, like borrow and delete: two simultaneous returns give one 200 and one 409.
 - **Surrounding spaces are stripped** from book titles and authors.
 - **Soft delete**: keeps history for future statistics.
 

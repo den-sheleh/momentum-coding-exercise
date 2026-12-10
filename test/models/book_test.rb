@@ -102,6 +102,24 @@ class BookBorrowingTest < ActiveSupport::TestCase
     assert books(:dune).borrow!(reader).persisted?
   end
 
+  test "a reader with an overdue book cannot borrow" do
+    travel_to Time.utc(2027, 1, 1, 10) do
+      Borrowing.create!(book: Book.create!(serial_number: "000200", title: "T", author: "A"), reader: readers(:ann), borrowed_at: 31.days.ago, due_on: Date.yesterday)
+
+      error = assert_raises(ConflictError) { books(:dune).borrow!(readers(:ann)) }
+      assert_equal "Reader has overdue books", error.message
+      assert_equal "available", books(:dune).reload.status
+    end
+  end
+
+  test "a book due today does not block borrowing" do
+    travel_to Time.utc(2027, 1, 1, 10) do
+      Borrowing.create!(book: Book.create!(serial_number: "000200", title: "T", author: "A"), reader: readers(:ann), borrowed_at: 30.days.ago, due_on: Date.current)
+
+      assert books(:dune).borrow!(readers(:ann)).persisted?
+    end
+  end
+
   test "borrowing a book deleted meanwhile is not found" do
     stale = Book.kept.find(books(:dune).id)
     Book.find(books(:dune).id).soft_delete!
@@ -126,6 +144,15 @@ class BookBorrowingTest < ActiveSupport::TestCase
       assert_equal Time.current, borrowing.reload.returned_at
       assert_equal "available", books(:emma).reload.status
     end
+  end
+
+  test "returning a book returned meanwhile is a conflict" do
+    stale = Book.find(books(:emma).id)
+    assert stale.current_borrowing
+    returned_at = Book.find(books(:emma).id).return!.returned_at
+
+    assert_raises(ConflictError) { stale.return! }
+    assert_equal returned_at, borrowings(:emma_by_bob).reload.returned_at
   end
 
   test "returning an available book is a conflict" do

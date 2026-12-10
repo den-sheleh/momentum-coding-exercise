@@ -32,6 +32,15 @@ class BorrowingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Reader already has 5 books", response.parsed_body["error"]
   end
 
+  test "create for a reader with an overdue book is a conflict" do
+    Borrowing.create!(book: Book.create!(serial_number: "000200", title: "T", author: "A"), reader: readers(:ann), borrowed_at: 31.days.ago, due_on: Date.yesterday)
+
+    post book_borrowing_url("000001"), params: { card_number: "100001" }, as: :json
+
+    assert_response :conflict
+    assert_equal "Reader has overdue books", response.parsed_body["error"]
+  end
+
   test "create with an unknown card number is not found" do
     post book_borrowing_url("000001"), params: { card_number: "999999" }, as: :json
 

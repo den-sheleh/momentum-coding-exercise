@@ -20,6 +20,7 @@ class Book < ApplicationRecord
       raise ConflictError, "Book is already borrowed" if current_borrowing
 
       reader.with_lock do
+        raise ConflictError, "Reader has overdue books" if reader.borrowings.overdue.exists?
         raise ConflictError, "Reader already has #{Reader::BORROWING_LIMIT} books" if reader.borrowings.active.count >= Reader::BORROWING_LIMIT
 
         create_current_borrowing!(reader:, borrowed_at: Time.current, due_on: Date.current + Borrowing::LOAN_PERIOD)
@@ -30,10 +31,12 @@ class Book < ApplicationRecord
   end
 
   def return!
-    borrowing = current_borrowing or raise ConflictError, "Book is not borrowed"
-    borrowing.update!(returned_at: Time.current)
-    reset_current_borrowing
-    borrowing
+    with_lock do
+      borrowing = current_borrowing or raise ConflictError, "Book is not borrowed"
+      borrowing.update!(returned_at: Time.current)
+      reset_current_borrowing
+      borrowing
+    end
   end
 
   def soft_delete!

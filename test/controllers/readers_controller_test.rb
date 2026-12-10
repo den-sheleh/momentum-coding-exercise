@@ -9,6 +9,36 @@ class ReadersControllerTest < ActionDispatch::IntegrationTest
     assert_equal({ "card_number" => "100001", "name" => "Ann Reader", "email" => "ann@example.com" }, response.parsed_body.first)
   end
 
+  test "show returns a reader with current borrowings" do
+    freeze_time
+    books(:dune).borrow!(readers(:bob))
+    get reader_url("100002"), as: :json
+
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal({ "card_number" => "100002", "name" => "Bob Reader", "email" => "bob@example.com" }, body.except("current_borrowings"))
+    assert_equal %w[000002 000001], body["current_borrowings"].map { it.dig("book", "serial_number") }
+    assert_equal({ "serial_number" => "000001", "title" => "Dune", "author" => "Frank Herbert" }, body["current_borrowings"].last["book"])
+    assert_equal (Date.current + 30).iso8601, body["current_borrowings"].last["due_on"]
+    assert_equal false, body["current_borrowings"].last["overdue"]
+  end
+
+  test "show leaves out returned books and flags overdue ones" do
+    borrowings(:emma_by_bob).update!(due_on: Date.yesterday)
+    get reader_url("100001"), as: :json
+    assert_equal [], response.parsed_body["current_borrowings"]
+
+    get reader_url("100002"), as: :json
+    assert_equal true, response.parsed_body["current_borrowings"].first["overdue"]
+  end
+
+  test "show with an unknown card number is not found" do
+    get reader_url("999999"), as: :json
+
+    assert_response :not_found
+    assert_equal "Reader not found", response.parsed_body["error"]
+  end
+
   test "create adds a reader" do
     assert_difference "Reader.count", 1 do
       post readers_url, params: { card_number: "100003", name: "Cid", email: " Cid@Example.com " }, as: :json
