@@ -1,0 +1,4 @@
+# Recurring jobs, loaded by sidekiq-cron when the Sidekiq server starts.
+return_reminders:
+  cron: "0 8 * * * UTC"
+  class: "ReturnReminderJob"
