@@ -12,12 +12,17 @@ docker compose up
 
 The API is at `http://localhost:3000`, seeded with books, readers, one active and one returned borrowing. Nothing else to do: the `web` container creates, migrates and seeds the database; the `worker` container runs Sidekiq with the daily reminder job.
 
-Tests and checks run locally against the Compose database:
+Tests run locally against the Compose database; Redis is not needed:
 
 ```
-docker compose up -d db redis
+docker compose up -d db
+bin/rails db:test:prepare test
 bin/ci
 ```
+
+- `docker compose up -d db` starts only Postgres, in the background.
+- `bin/rails db:test:prepare test` creates or updates the test database, then runs the tests.
+- `bin/ci` runs every check: gems, database, RuboCop, bundler-audit, Brakeman, the tests and a seeds check.
 
 ## Endpoints
 
@@ -34,6 +39,8 @@ Books are addressed by their six-digit serial number, readers by their six-digit
 | `GET /readers` | Readers | 200 |
 | `GET /readers/:card_number` | A reader with the books they hold, soonest due first | 200 |
 | `POST /readers` | Add a reader | 201 |
+
+Try it, in order: list books, add a book, show it, add a reader, list readers, show the reader, borrow the book, return it, delete it.
 
 ```
 curl localhost:3000/books
