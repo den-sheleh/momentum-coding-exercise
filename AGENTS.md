@@ -4,19 +4,21 @@ How to work in this repository. The reasons behind these rules: `docs/principles
 
 ## Project
 
-TODO: one paragraph on what the app does and for whom.
+A JSON API for library staff: books (soft-deleted, addressed by six-digit serial number), readers (six-digit card number), borrowing and returning with a 30-day loan, and daily email reminders before and on the due date. A recruitment task; the reviewer runs it with `docker compose up`.
 
 ## Stack
 
-Ruby 4.0, Rails 8.1, SQLite, Hotwire (Turbo, Stimulus), Importmap, Propshaft, Tailwind CSS, Solid Queue/Cache/Cable, Minitest with Capybara system tests, RuboCop (rails-omakase), Brakeman, bundler-audit. Prefer Rails defaults and boring, popular, mainstream technology.
+Ruby 4.0, Rails 8.1 in API mode, PostgreSQL, Jbuilder, Sidekiq with sidekiq-cron on Redis, Docker Compose, Minitest with request tests, RuboCop (rails-omakase), Brakeman, bundler-audit. No Hotwire, Tailwind or Capybara. Prefer Rails defaults and boring, popular, mainstream technology.
 
 ## Commands
 
 ```
+docker compose up             # the whole app: db, redis, web, worker
+docker compose up -d db redis # services only, for local development
 bin/setup        # install gems, prepare the database, start the app
-bin/dev          # local dev server
-bin/rails test   # unit and integration tests
-bin/rails test:system  # system tests in a headless browser
+bin/rails server # local API server
+bundle exec sidekiq # local worker
+bin/rails test   # model, request, mailer and job tests
 bin/rubocop      # lint
 bin/brakeman     # security scan
 bin/ci           # every check CI runs
@@ -46,12 +48,12 @@ Standard Rails layout. Tests mirror `app/` under `test/`. Design notes and plans
 - Thin controllers, strong parameters via `params.expect`. Business logic in models; extract a plain Ruby object only when a model grows a separate responsibility.
 - Data integrity in the database: `null: false`, foreign keys, unique indexes, mirrored by validations.
 - Migrations are reversible. Avoid N+1 queries: `includes`, `strict_loading` where it helps.
-- Server-rendered HTML with Turbo first; Stimulus for small behavior; no SPA framework.
-- Background work goes to Active Job on Solid Queue.
+- JSON rendered with Jbuilder views; no serializer gems.
+- Background work goes to Active Job on Sidekiq; recurring jobs in `config/schedule.yml`.
 
 ## Testing
 
-- Untested is unfinished: model, integration and system tests.
+- Untested is unfinished: model, request, mailer and job tests.
 - Tests come first: write the failing test, then the code.
 - Tests assert behavior: no assertion-free tests, no snapshot-only tests of logic.
 - Tests are hermetic and deterministic: no real network or third-party APIs (WebMock), fixed time (`travel_to`) and randomness, fixtures for data. A flaky test is fixed immediately.
@@ -61,7 +63,7 @@ Standard Rails layout. Tests mirror `app/` under `test/`. Design notes and plans
 
 1. Write a plan with success criteria for each phase to be checked off. Include project scaffolding and rigorous unit testing.
 2. Execute the plan, ensuring all criteria are met.
-3. Carry out extensive system testing with Capybara, fixing defects.
+3. Exercise the API with curl against `docker compose up`, fixing defects.
 4. Only complete when the MVP is finished and tested, `bin/ci` is green, and the server is running and ready for the user.
 
 ## Coding standards
