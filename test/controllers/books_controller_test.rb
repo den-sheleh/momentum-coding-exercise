@@ -140,6 +140,43 @@ class BooksControllerTest < ActionDispatch::IntegrationTest
     assert_equal baseline, count_queries { get book_url("000001"), as: :json }
   end
 
+  test "index pages books fifty at a time" do
+    Book.insert_all(51.times.map { |i| { serial_number: format("%06d", 100 + i), title: "T", author: "A" } })
+
+    get books_url, as: :json
+    assert_equal 50, response.parsed_body.size
+    assert_equal "000001", response.parsed_body.first["serial_number"]
+
+    get books_url(page: 2), as: :json
+    assert_equal %w[000148 000149 000150], response.parsed_body.pluck("serial_number")
+  end
+
+  test "index treats an invalid page as the first" do
+    get books_url(page: "abc"), as: :json
+    assert_equal %w[000001 000002], response.parsed_body.pluck("serial_number")
+
+    get books_url(page: 0), as: :json
+    assert_equal %w[000001 000002], response.parsed_body.pluck("serial_number")
+  end
+
+  test "index answers a page beyond the integer range with an empty list" do
+    get books_url(page: "99999999999999999999"), as: :json
+
+    assert_response :ok
+    assert_equal [], response.parsed_body
+  end
+
+  test "show pages the borrowing history fifty at a time" do
+    Borrowing.insert_all(51.times.map { |i| { book_id: books(:dune).id, reader_id: readers(:bob).id, borrowed_at: (100 + i).days.ago, due_on: Date.current, returned_at: Time.current } })
+
+    get book_url("000001"), as: :json
+    assert_equal 50, response.parsed_body["borrowings"].size
+
+    get book_url("000001", page: 2), as: :json
+    assert_equal "Dune", response.parsed_body["title"]
+    assert_equal 2, response.parsed_body["borrowings"].size
+  end
+
   private
     def count_queries(&block)
       count = 0

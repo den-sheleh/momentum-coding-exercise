@@ -1,6 +1,6 @@
 class ReadersController < ApplicationController
   def index
-    @readers = Reader.order(:card_number)
+    @readers = Reader.order(:card_number).page(page)
   end
 
   def show

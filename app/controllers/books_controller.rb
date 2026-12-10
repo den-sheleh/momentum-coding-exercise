@@ -2,11 +2,11 @@ class BooksController < ApplicationController
   before_action :set_book, only: %i[show destroy]
 
   def index
-    @books = Book.kept.includes(current_borrowing: :reader).order(:serial_number)
+    @books = Book.kept.includes(current_borrowing: :reader).order(:serial_number).page(page)
   end
 
   def show
-    @borrowings = @book.borrowings.includes(:reader).order(borrowed_at: :desc)
+    @borrowings = @book.borrowings.includes(:reader).order(borrowed_at: :desc).page(page)
   end
 
   def create

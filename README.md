@@ -22,17 +22,17 @@ bin/ci
 
 ## Endpoints
 
-Books are addressed by their six-digit serial number, readers by their six-digit card number.
+Books are addressed by their six-digit serial number, readers by their six-digit card number. Lists come 50 at a time; `?page=2` gives the next 50.
 
 | Method and path | Purpose | Success |
 |---|---|---|
-| `GET /books` | All books with `status` (`available`/`borrowed`) and `current_borrowing` | 200 |
+| `GET /books` | Books with `status` (`available`/`borrowed`) and `current_borrowing` | 200 |
 | `POST /books` | Add a book | 201 |
-| `GET /books/:serial_number` | A book with its full borrowing history, newest first | 200 |
+| `GET /books/:serial_number` | A book with its borrowing history, newest first, paged | 200 |
 | `DELETE /books/:serial_number` | Delete a book (soft) | 204 |
 | `POST /books/:serial_number/borrowing` | Borrow a book for 30 days | 201 |
 | `DELETE /books/:serial_number/borrowing` | Return a book | 200 |
-| `GET /readers` | All readers | 200 |
+| `GET /readers` | Readers | 200 |
 | `GET /readers/:card_number` | A reader with the books they hold, soonest due first | 200 |
 | `POST /readers` | Add a reader | 201 |
 
@@ -86,11 +86,12 @@ The seeds include a borrowing due in 2 days, so the job has something to send.
 - **Return locks the book row**, like borrow and delete: two simultaneous returns give one 200 and one 409.
 - **Surrounding spaces are stripped** from book titles and authors.
 - **Soft delete**: keeps history for future statistics.
+- **Pagination** (`?page=`, 50 per page): lists and book history grow with every year of use.
 
 ## Limitations and ideas
 
 - No authentication or authorization; anyone who reaches the API can change data.
-- No pagination, search or editing of books and readers.
+- No search or editing of books and readers.
 - No production configuration: real mail delivery, secrets, a production Docker image.
 - Statistics endpoints (most borrowed books, overdue readers) on top of the kept history.
 - The Sidekiq Web UI to watch jobs.

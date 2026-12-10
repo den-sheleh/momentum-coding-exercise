@@ -9,6 +9,16 @@ class ReadersControllerTest < ActionDispatch::IntegrationTest
     assert_equal({ "card_number" => "100001", "name" => "Ann Reader", "email" => "ann@example.com" }, response.parsed_body.first)
   end
 
+  test "index pages readers fifty at a time" do
+    Reader.insert_all(51.times.map { |i| { card_number: format("%06d", 200000 + i), name: "R", email: "r#{i}@example.com" } })
+
+    get readers_url, as: :json
+    assert_equal 50, response.parsed_body.size
+
+    get readers_url(page: 2), as: :json
+    assert_equal %w[200048 200049 200050], response.parsed_body.pluck("card_number")
+  end
+
   test "show returns a reader with current borrowings" do
     freeze_time
     books(:dune).borrow!(readers(:bob))

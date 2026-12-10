@@ -12,6 +12,10 @@ class ApplicationController < ActionController::API
   end
 
   private
+    def page
+      params[:page].to_i.clamp(1, 1_000_000) # the cap keeps the offset within bigint
+    end
+
     def render_invalid(record)
       render json: { errors: record.errors.to_hash }, status: :unprocessable_content
     end
