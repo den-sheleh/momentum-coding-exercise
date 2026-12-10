@@ -98,3 +98,4 @@ The seeds include a borrowing due in 2 days, so the job has something to send.
 - `config/schedule.yml`: recurring jobs
 - `test/`: model, request, mailer and job tests
 - `docs/`: principles, design and plan
+- `docs/library-api.postman_collection.json`: Postman collection that walks the API, with tests

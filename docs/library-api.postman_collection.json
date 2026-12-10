@@ -1,0 +1,273 @@
+{
+  "info": {
+    "name": "Library API",
+    "description": "Requests for the Library API. Run the whole collection in order against `docker compose up`: the happy path creates its own book and reader with random numbers, so reruns do not collide. Error cases rely on the seed data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000" },
+    { "key": "serial_number", "value": "000007" },
+    { "key": "card_number", "value": "100004" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{base_url}}/up" },
+      "event": [
+        { "listen": "test", "script": { "exec": [
+          "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+        ] } }
+      ]
+    },
+    {
+      "name": "Happy path",
+      "item": [
+        {
+          "name": "Create reader",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/readers",
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"{{card_number}}\",\n  \"name\": \"Dee Reader\",\n  \"email\": \"dee{{card_number}}@example.com\"\n}" }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "pm.collectionVariables.set(\"card_number\", String(Math.floor(Math.random() * 1e6)).padStart(6, \"0\"));"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "pm.test(\"returns the reader\", () => pm.expect(pm.response.json().card_number).to.eql(pm.collectionVariables.get(\"card_number\")));"
+            ] } }
+          ]
+        },
+        {
+          "name": "List readers",
+          "request": { "method": "GET", "url": "{{base_url}}/readers" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"includes the new reader\", () => pm.expect(pm.response.json().map(r => r.card_number)).to.include(pm.collectionVariables.get(\"card_number\")));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Create book",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books",
+            "body": { "mode": "raw", "raw": "{\n  \"serial_number\": \"{{serial_number}}\",\n  \"title\": \"Beloved\",\n  \"author\": \"Toni Morrison\"\n}" }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "pm.collectionVariables.set(\"serial_number\", String(Math.floor(Math.random() * 1e6)).padStart(6, \"0\"));"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "pm.test(\"is available\", () => pm.expect(pm.response.json().status).to.eql(\"available\"));"
+            ] } }
+          ]
+        },
+        {
+          "name": "List books",
+          "request": { "method": "GET", "url": "{{base_url}}/books" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"includes the new book\", () => pm.expect(pm.response.json().map(b => b.serial_number)).to.include(pm.collectionVariables.get(\"serial_number\")));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Borrow book",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books/{{serial_number}}/borrowing",
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"{{card_number}}\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "const borrowing = pm.response.json();",
+              "pm.test(\"lent to the reader\", () => pm.expect(borrowing.reader.card_number).to.eql(pm.collectionVariables.get(\"card_number\")));",
+              "pm.test(\"not returned, not overdue\", () => {",
+              "  pm.expect(borrowing.returned_at).to.be.null;",
+              "  pm.expect(borrowing.overdue).to.be.false;",
+              "});"
+            ] } }
+          ]
+        },
+        {
+          "name": "Show borrowed book",
+          "request": { "method": "GET", "url": "{{base_url}}/books/{{serial_number}}" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const book = pm.response.json();",
+              "pm.test(\"is borrowed\", () => pm.expect(book.status).to.eql(\"borrowed\"));",
+              "pm.test(\"has one borrowing in history\", () => pm.expect(book.borrowings).to.have.lengthOf(1));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Borrow borrowed book (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books/{{serial_number}}/borrowing",
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"{{card_number}}\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Delete borrowed book (409)",
+          "request": { "method": "DELETE", "url": "{{base_url}}/books/{{serial_number}}" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Return book",
+          "request": { "method": "DELETE", "url": "{{base_url}}/books/{{serial_number}}/borrowing" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"has returned_at\", () => pm.expect(pm.response.json().returned_at).to.not.be.null);"
+            ] } }
+          ]
+        },
+        {
+          "name": "Return available book (409)",
+          "request": { "method": "DELETE", "url": "{{base_url}}/books/{{serial_number}}/borrowing" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Delete book",
+          "request": { "method": "DELETE", "url": "{{base_url}}/books/{{serial_number}}" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Show deleted book (404)",
+          "request": { "method": "GET", "url": "{{base_url}}/books/{{serial_number}}" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));"
+            ] } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Errors",
+      "item": [
+        {
+          "name": "Create book with invalid data (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books",
+            "body": { "mode": "raw", "raw": "{\n  \"serial_number\": \"12ab\",\n  \"title\": \"\",\n  \"author\": \"\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"422 Unprocessable Content\", () => pm.response.to.have.status(422));",
+              "pm.test(\"names the invalid fields\", () => pm.expect(pm.response.json().errors).to.have.keys(\"serial_number\", \"title\", \"author\"));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Create book with a taken serial number (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books",
+            "body": { "mode": "raw", "raw": "{\n  \"serial_number\": \"000001\",\n  \"title\": \"Dune\",\n  \"author\": \"Frank Herbert\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"422 Unprocessable Content\", () => pm.response.to.have.status(422));",
+              "pm.test(\"serial number is taken\", () => pm.expect(pm.response.json().errors).to.have.property(\"serial_number\"));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Create reader with invalid data (422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/readers",
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"1\",\n  \"name\": \"\",\n  \"email\": \"not-an-email\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"422 Unprocessable Content\", () => pm.response.to.have.status(422));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Create book without a body (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Show unknown book (404)",
+          "request": { "method": "GET", "url": "{{base_url}}/books/999999" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));",
+              "pm.test(\"names the model\", () => pm.expect(pm.response.json().error).to.eql(\"Book not found\"));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Borrow for unknown reader (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/books/000003/borrowing",
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"999999\"\n}" }
+          },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));",
+              "pm.test(\"names the model\", () => pm.expect(pm.response.json().error).to.eql(\"Reader not found\"));"
+            ] } }
+          ]
+        },
+        {
+          "name": "Show soft-deleted seed book (404)",
+          "request": { "method": "GET", "url": "{{base_url}}/books/000006" },
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));"
+            ] } }
+          ]
+        }
+      ]
+    }
+  ]
+}
