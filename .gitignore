@@ -30,3 +30,7 @@
 
 # Agent workspace scratch.
 /.superpowers/
+
+# Postman app workspace files; the shared collection is docs/library-api.postman_collection.json.
+/postman/
+/.postman/
