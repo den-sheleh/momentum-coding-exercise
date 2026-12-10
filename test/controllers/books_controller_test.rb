@@ -76,4 +76,68 @@ class BooksControllerTest < ActionDispatch::IntegrationTest
     get book_url("000001"), as: :json
     assert_response :not_found
   end
+
+  test "destroy refuses a borrowed book" do
+    delete book_url("000002"), as: :json
+
+    assert_response :conflict
+    assert_equal "Book is borrowed", response.parsed_body["error"]
+    assert_nil books(:emma).reload.deleted_at
+  end
+
+  test "index shows status and current borrowing" do
+    get books_url, as: :json
+
+    dune, emma = response.parsed_body
+    assert_equal "available", dune["status"]
+    assert dune.key?("current_borrowing")
+    assert_nil dune["current_borrowing"]
+    assert_equal "borrowed", emma["status"]
+    assert_equal "100002", emma.dig("current_borrowing", "reader", "card_number")
+    assert_equal borrowings(:emma_by_bob).due_on.iso8601, emma.dig("current_borrowing", "due_on")
+    assert_equal false, emma.dig("current_borrowing", "overdue")
+  end
+
+  test "index flags an overdue borrowing" do
+    travel_to borrowings(:emma_by_bob).due_on + 1 do
+      get books_url, as: :json
+    end
+
+    assert_equal true, response.parsed_body.second.dig("current_borrowing", "overdue")
+  end
+
+  test "show lists borrowing history newest first with reader data" do
+    books(:dune).borrow!(readers(:bob))
+
+    get book_url("000001"), as: :json
+
+    body = response.parsed_body
+    assert_equal "borrowed", body["status"]
+    assert_equal %w[100002 100001], body["borrowings"].map { it.dig("reader", "card_number") }
+    returned = body["borrowings"].second
+    assert_equal borrowings(:dune_returned).returned_at.utc.iso8601(3), returned["returned_at"]
+    assert_equal "Ann Reader", returned.dig("reader", "name")
+  end
+
+  test "index queries do not grow with the number of borrowed books" do
+    baseline = count_queries { get books_url, as: :json }
+    2.times { |i| Book.create!(serial_number: "00010#{i}", title: "T", author: "A").borrow!(readers(:ann)) }
+
+    assert_equal baseline, count_queries { get books_url, as: :json }
+  end
+
+  test "show queries do not grow with the borrowing history" do
+    baseline = count_queries { get book_url("000001"), as: :json }
+    2.times { books(:dune).borrow!(readers(:bob)) && books(:dune).return! }
+
+    assert_equal baseline, count_queries { get book_url("000001"), as: :json }
+  end
+
+  private
+    def count_queries(&block)
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+      count
+    end
 end
