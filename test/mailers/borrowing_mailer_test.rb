@@ -20,6 +20,15 @@ class BorrowingMailerTest < ActionMailer::TestCase
     assert_reminder_body mail
   end
 
+  test "sends nothing once the book is returned" do
+    returned = borrowings(:dune_returned)
+
+    assert_no_emails do
+      BorrowingMailer.with(borrowing: returned).due_soon.deliver_now
+      BorrowingMailer.with(borrowing: returned).due_today.deliver_now
+    end
+  end
+
   private
     def assert_reminder_body(mail)
       assert_equal 2, mail.parts.size
