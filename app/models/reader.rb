@@ -1,4 +1,6 @@
 class Reader < ApplicationRecord
+  BORROWING_LIMIT = 5 # books one reader may hold at a time
+
   has_many :borrowings
 
   normalizes :email, with: ->(email) { email.strip.downcase }

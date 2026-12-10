@@ -20,6 +20,13 @@ class BooksControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Ulysses", response.parsed_body["title"]
   end
 
+  test "create strips spaces around title and author" do
+    post books_url, params: { serial_number: "000004", title: " Ulysses  ", author: "  James Joyce " }, as: :json
+
+    assert_response :created
+    assert_equal [ "Ulysses", "James Joyce" ], response.parsed_body.values_at("title", "author")
+  end
+
   test "create accepts a six-digit serial number sent as a JSON number" do
     post books_url, params: { serial_number: 123456, title: "Ulysses", author: "James Joyce" }, as: :json
 

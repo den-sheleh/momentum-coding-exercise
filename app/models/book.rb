@@ -4,6 +4,8 @@ class Book < ApplicationRecord
 
   scope :kept, -> { where(deleted_at: nil) }
 
+  normalizes :title, :author, with: ->(value) { value.strip }
+
   validates :serial_number, presence: true, format: { with: /\A\d{6}\z/ }, uniqueness: true
   validates :title, :author, presence: true
 
@@ -11,10 +13,18 @@ class Book < ApplicationRecord
     current_borrowing ? "borrowed" : "available"
   end
 
+  # Locks the book, then the reader, so concurrent borrows and deletes see each other.
   def borrow!(reader)
-    raise ConflictError, "Book is already borrowed" if current_borrowing
+    with_lock do
+      raise ActiveRecord::RecordNotFound.new("Book is deleted", "Book") if deleted_at
+      raise ConflictError, "Book is already borrowed" if current_borrowing
 
-    create_current_borrowing!(reader:, borrowed_at: Time.current, due_on: Date.current + Borrowing::LOAN_PERIOD)
+      reader.with_lock do
+        raise ConflictError, "Reader already has #{Reader::BORROWING_LIMIT} books" if reader.borrowings.active.count >= Reader::BORROWING_LIMIT
+
+        create_current_borrowing!(reader:, borrowed_at: Time.current, due_on: Date.current + Borrowing::LOAN_PERIOD)
+      end
+    end
   rescue ActiveRecord::RecordNotUnique
     raise ConflictError, "Book is already borrowed"
   end
@@ -27,9 +37,11 @@ class Book < ApplicationRecord
   end
 
   def soft_delete!
-    raise ConflictError, "Book is borrowed" if current_borrowing
+    with_lock do
+      raise ConflictError, "Book is borrowed" if current_borrowing
 
-    update!(deleted_at: Time.current)
+      update!(deleted_at: Time.current)
+    end
   end
 
   def to_param

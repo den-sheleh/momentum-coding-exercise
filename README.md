@@ -46,11 +46,11 @@ curl -X DELETE localhost:3000/books/000007/borrowing
 curl -X DELETE localhost:3000/books/000007
 ```
 
-Errors: 404 `{"error": "..."}` for an unknown book or reader; 422 `{"errors": {"field": ["..."]}}` for invalid input; 409 `{"error": "..."}` for borrowing a borrowed book, returning an available one or deleting a borrowed one; 400 `{"error": "..."}` for a request body without the expected fields.
+Errors: 404 `{"error": "..."}` for an unknown book or reader; 422 `{"errors": {"field": ["..."]}}` for invalid input; 409 `{"error": "..."}` for borrowing a borrowed book or a sixth book for one reader, returning an available book or deleting a borrowed one; 400 `{"error": "..."}` for a request body without the expected fields.
 
 ## Reminders
 
-`ReturnReminderJob` runs daily at 08:00 UTC (`config/schedule.yml`). It emails readers whose book is due within the next 3 days, and readers whose book is due today. Each reminder is sent once per borrowing; a returned book gets none.
+`ReturnReminderJob` runs daily at 08:00 UTC (`config/schedule.yml`). It emails readers whose book is due within the next 3 days, and readers whose book is due today. A missed due-today reminder goes out on the next run, worded as "was due on". Each reminder is sent once per borrowing; a returned book gets none.
 
 Mail is never sent. To see it:
 
@@ -77,7 +77,9 @@ The seeds include a borrowing due in 2 days, so the job has something to send.
 
 - **Reader endpoints** (`GET`/`POST /readers`): without them staff cannot register a reader, so the API would not be usable on its own.
 - **`overdue` flag** on each borrowing: the first question staff ask about a borrowed book.
-- **Refusing to delete a borrowed book** (409): otherwise a book on loan would vanish from the API while a reader still holds it.
+- **Refusing to delete a borrowed book** (409): otherwise a book on loan would vanish from the API while a reader still holds it. Borrowing and deleting lock the book row, so the two cannot race.
+- **At most 5 books per reader** (409 on the sixth).
+- **Surrounding spaces are stripped** from book titles and authors.
 - **Soft delete**: keeps history for future statistics.
 
 ## Limitations and ideas

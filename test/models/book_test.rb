@@ -15,6 +15,13 @@ class BookTest < ActiveSupport::TestCase
     end
   end
 
+  test "title and author are stripped of surrounding spaces" do
+    book = build(title: "  Ulysses ", author: " James Joyce  ")
+
+    assert_equal "Ulysses", book.title
+    assert_equal "James Joyce", book.author
+  end
+
   test "title and author are required" do
     assert_not build(title: "").valid?
     assert_not build(author: "").valid?
@@ -76,6 +83,40 @@ class BookBorrowingTest < ActiveSupport::TestCase
     Borrowing.create!(book: books(:dune), reader: readers(:bob), borrowed_at: Time.current, due_on: Date.current + 30)
 
     assert_raises(ConflictError) { stale.borrow!(readers(:ann)) }
+  end
+
+  test "a reader may hold at most five books" do
+    reader = readers(:ann)
+    5.times { |i| Book.create!(serial_number: "00020#{i}", title: "T", author: "A").borrow!(reader) }
+
+    error = assert_raises(ConflictError) { books(:dune).borrow!(reader) }
+    assert_equal "Reader already has 5 books", error.message
+    assert_equal "available", books(:dune).reload.status
+  end
+
+  test "a returned book does not count toward the limit" do
+    reader = readers(:ann)
+    books = 5.times.map { |i| Book.create!(serial_number: "00020#{i}", title: "T", author: "A").tap { it.borrow!(reader) } }
+    books.first.return!
+
+    assert books(:dune).borrow!(reader).persisted?
+  end
+
+  test "borrowing a book deleted meanwhile is not found" do
+    stale = Book.kept.find(books(:dune).id)
+    Book.find(books(:dune).id).soft_delete!
+
+    assert_raises(ActiveRecord::RecordNotFound) { stale.borrow!(readers(:ann)) }
+    assert_nil books(:dune).reload.current_borrowing
+  end
+
+  test "deleting a book borrowed meanwhile is a conflict" do
+    stale = Book.find(books(:dune).id)
+    assert_nil stale.current_borrowing
+    Book.find(books(:dune).id).borrow!(readers(:ann))
+
+    assert_raises(ConflictError) { stale.soft_delete! }
+    assert_nil books(:dune).reload.deleted_at
   end
 
   test "return ends the borrowing" do
