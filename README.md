@@ -16,7 +16,6 @@ Tests and checks run locally against the Compose database:
 
 ```
 docker compose up -d db redis
-bin/setup --skip-server
 bin/ci
 ```
 
