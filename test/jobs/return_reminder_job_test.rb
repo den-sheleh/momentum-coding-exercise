@@ -4,6 +4,7 @@ class ReturnReminderJobTest < ActiveJob::TestCase
   include ActionMailer::TestHelper
 
   setup do
+    borrowings(:emma_by_bob).update!(due_today_reminder_sent_at: Time.current) # overdue in 2027; keep it out of these runs
     travel_to(Time.utc(2027, 1, 1, 10)) { @borrowing = books(:dune).borrow!(readers(:ann)) }
   end
 
@@ -44,6 +45,15 @@ class ReturnReminderJobTest < ActiveJob::TestCase
     end
     assert_enqueued_emails 2
     assert @borrowing.reload.due_today_reminder_sent_at
+  end
+
+  test "catches up a missed due today reminder" do
+    run_on Date.new(2027, 1, 28)
+
+    assert_enqueued_email_with BorrowingMailer, :due_today, params: { borrowing: @borrowing } do
+      run_on Date.new(2027, 2, 2)
+    end
+    assert_no_enqueued_emails { run_on Date.new(2027, 2, 3) }
   end
 
   test "sends nothing for a returned book" do

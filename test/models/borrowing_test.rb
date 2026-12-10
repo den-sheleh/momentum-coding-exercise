@@ -37,12 +37,14 @@ class BorrowingTest < ActiveSupport::TestCase
     assert_not_includes Borrowing.due_soon(today), due_today
   end
 
-  test "due today covers only today" do
+  test "due today covers today and missed earlier due dates" do
     today = Date.current
     due_today = borrowing_due(today)
+    missed = borrowing_due(today - 2)
     tomorrow = borrowing_due(today + 1)
 
     assert_includes Borrowing.due_today(today), due_today
+    assert_includes Borrowing.due_today(today), missed
     assert_not_includes Borrowing.due_today(today), tomorrow
   end
 

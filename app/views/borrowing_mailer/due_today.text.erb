@@ -1,4 +1,9 @@
 Hello <%= @borrowing.reader.name %>,
 
+<% if @late -%>
+"<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> was due on <%= @borrowing.due_on %>.
+Please return it to the library as soon as you can.
+<% else -%>
 "<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> is due today, <%= @borrowing.due_on %>.
 Please return it to the library today.
+<% end -%>

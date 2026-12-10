@@ -1,3 +1,8 @@
 <p>Hello <%= @borrowing.reader.name %>,</p>
-<p>"<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> is due today, <%= @borrowing.due_on %>.</p>
-<p>Please return it to the library today.</p>
+<% if @late %>
+  <p>"<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> was due on <%= @borrowing.due_on %>.</p>
+  <p>Please return it to the library as soon as you can.</p>
+<% else %>
+  <p>"<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> is due today, <%= @borrowing.due_on %>.</p>
+  <p>Please return it to the library today.</p>
+<% end %>

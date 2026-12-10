@@ -13,11 +13,23 @@ class BorrowingMailerTest < ActionMailer::TestCase
   end
 
   test "due today" do
-    mail = BorrowingMailer.with(borrowing: @borrowing).due_today
+    travel_to @borrowing.due_on do
+      mail = BorrowingMailer.with(borrowing: @borrowing).due_today
 
-    assert_equal [ "bob@example.com" ], mail.to
-    assert_equal "\"Emma\" is due today", mail.subject
-    assert_reminder_body mail
+      assert_equal [ "bob@example.com" ], mail.to
+      assert_equal "\"Emma\" is due today", mail.subject
+      assert_reminder_body mail
+    end
+  end
+
+  test "due today sent late names the missed due date" do
+    travel_to @borrowing.due_on + 2 do
+      mail = BorrowingMailer.with(borrowing: @borrowing).due_today
+
+      assert_equal "\"Emma\" was due on #{@borrowing.due_on}", mail.subject
+      assert_reminder_body mail
+      assert_includes mail.text_part.body.to_s, "was due on"
+    end
   end
 
   test "sends nothing once the book is returned" do

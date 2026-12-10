@@ -17,14 +17,12 @@ ann, bob, = [
 
 books["000006"].update!(deleted_at: 1.week.ago) unless books["000006"].deleted_at
 
-# Borrowed 28 days ago: due in two days, so the reminder job has mail to send.
-books["000002"].borrowings.find_or_create_by!(reader: bob, returned_at: nil) do |borrowing|
-  borrowing.borrowed_at = 28.days.ago
-  borrowing.due_on = borrowing.borrowed_at.to_date + Borrowing::LOAN_PERIOD
+# Borrowings are seeded only for books without history, so a rerun never lends a book anew.
+# Emma was borrowed 28 days ago: due in two days, so the reminder job has mail to send.
+if books["000002"].borrowings.none?
+  books["000002"].borrowings.create!(reader: bob, borrowed_at: 28.days.ago, due_on: 28.days.ago.to_date + Borrowing::LOAN_PERIOD)
 end
 
-books["000001"].borrowings.where.not(returned_at: nil).find_or_create_by!(reader: ann) do |borrowing|
-  borrowing.borrowed_at = 60.days.ago
-  borrowing.due_on = borrowing.borrowed_at.to_date + Borrowing::LOAN_PERIOD
-  borrowing.returned_at = 45.days.ago
+if books["000001"].borrowings.none?
+  books["000001"].borrowings.create!(reader: ann, borrowed_at: 60.days.ago, due_on: 60.days.ago.to_date + Borrowing::LOAN_PERIOD, returned_at: 45.days.ago)
 end

@@ -8,7 +8,7 @@ class Borrowing < ApplicationRecord
 
   scope :active, -> { where(returned_at: nil) }
   scope :due_soon, ->(today) { active.where(due_on: (today + 1)..(today + 3), due_soon_reminder_sent_at: nil) }
-  scope :due_today, ->(today) { active.where(due_on: today, due_today_reminder_sent_at: nil) }
+  scope :due_today, ->(today) { active.where(due_on: ..today, due_today_reminder_sent_at: nil) }
 
   def returned?
     returned_at.present?
