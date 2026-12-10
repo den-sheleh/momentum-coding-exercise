@@ -24,5 +24,32 @@ services:
       timeout: 5s
       retries: 30
 
+  web:
+    build: .
+    environment: &app_env
+      DB_HOST: db
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "3000:3000"
+    depends_on: &services
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:3000/up"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  worker:
+    build: .
+    command: bundle exec sidekiq
+    environment: *app_env
+    depends_on:
+      <<: *services
+      web:
+        condition: service_healthy # web runs the migrations first
+
 volumes:
   db_data:

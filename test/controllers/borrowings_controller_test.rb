@@ -13,7 +13,7 @@ class BorrowingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil body["returned_at"]
     assert_equal false, body["overdue"]
     assert_equal "100001", body.dig("reader", "card_number")
-    assert_equal "000001", body.dig("book", "serial_number")
+    assert_equal({ "serial_number" => "000001", "title" => "Dune", "author" => "Frank Herbert" }, body["book"])
   end
 
   test "create on a borrowed book is a conflict" do
