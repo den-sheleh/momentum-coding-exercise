@@ -1,6 +1,6 @@
 Hello <%= @borrowing.reader.name %>,
 
-<% if @late -%>
+<% if @borrowing.overdue? -%>
 "<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> was due on <%= @borrowing.due_on %>.
 Please return it to the library as soon as you can.
 <% else -%>

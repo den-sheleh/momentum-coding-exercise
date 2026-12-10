@@ -77,7 +77,7 @@ class BookBorrowingTest < ActiveSupport::TestCase
     assert_equal "Book is already borrowed", error.message
   end
 
-  test "borrow translates unique violation to conflict" do
+  test "borrow sees a borrowing created after the book was loaded" do
     stale = Book.find(books(:dune).id)
     assert_nil stale.current_borrowing
     Borrowing.create!(book: books(:dune), reader: readers(:bob), borrowed_at: Time.current, due_on: Date.current + 30)

@@ -10,8 +10,7 @@ class BorrowingMailer < ApplicationMailer
   def due_today
     return if @borrowing.returned?
 
-    @late = @borrowing.due_on < Date.current
-    when_due = @late ? "was due on #{@borrowing.due_on}" : "is due today"
+    when_due = @borrowing.overdue? ? "was due on #{@borrowing.due_on}" : "is due today"
     mail to: @borrowing.reader.email, subject: %("#{@borrowing.book.title}" #{when_due})
   end
 end

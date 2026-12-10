@@ -1,5 +1,5 @@
 <p>Hello <%= @borrowing.reader.name %>,</p>
-<% if @late %>
+<% if @borrowing.overdue? %>
   <p>"<%= @borrowing.book.title %>" by <%= @borrowing.book.author %> was due on <%= @borrowing.due_on %>.</p>
   <p>Please return it to the library as soon as you can.</p>
 <% else %>
