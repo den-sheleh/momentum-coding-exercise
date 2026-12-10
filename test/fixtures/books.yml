@@ -1,0 +1,15 @@
+dune:
+  serial_number: "000001"
+  title: Dune
+  author: Frank Herbert
+
+emma:
+  serial_number: "000002"
+  title: Emma
+  author: Jane Austen
+
+gone:
+  serial_number: "000003"
+  title: Gone Book
+  author: Lost Author
+  deleted_at: 2026-11-01 10:00:00
